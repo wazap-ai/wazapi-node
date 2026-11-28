@@ -536,8 +536,11 @@ export interface Operation {
   status: OperationStatus
   /** For `message.send`, `send_route` is the route Meta actually took (API 1.48). */
   result: (Record<string, unknown> & { send_route?: SendRoute }) | null
-  /** `message` is always English since API 1.7; branch on `code`. */
-  error: { code: string; message: string | null } | null
+  /**
+   * `message` is always English since API 1.7; branch on `code`. `reason` comes with
+   * `FLOW_EXECUTION_CONFLICT`. (API 1.67)
+   */
+  error: { code: string; message: string | null; reason?: FlowExecutionConflictReason } | null
   created_at: string | null
   started_at: string | null
   completed_at: string | null
@@ -600,7 +603,16 @@ export interface ExecuteFlowInput {
   channel_uuid?: string
   recipient: Recipient
   variables?: Record<string, unknown>
+  /**
+   * `reject` fails the operation with `FLOW_EXECUTION_CONFLICT` before any flow effect
+   * when the conversation is assigned or another flow is active. The request is still
+   * `202`; the same Idempotency-Key replays the refusal. Default `proceed`. (API 1.67)
+   */
+  conflictPolicy?: 'proceed' | 'reject'
 }
+
+/** Why `conflictPolicy: 'reject'` refused, in this priority. (API 1.67) */
+export type FlowExecutionConflictReason = 'assigned_agent' | 'assigned_group' | 'active_session'
 
 export interface ListParams {
   after?: string
@@ -1243,7 +1255,7 @@ export interface FlowExecutionUpdatedData {
   operation_type: 'flow.execute'
   status: OperationStatus
   result: Record<string, unknown> | null
-  error: { code: string; message: string | null } | null
+  error: { code: string; message: string | null; reason?: FlowExecutionConflictReason } | null
 }
 
 /**
@@ -2291,6 +2303,11 @@ export interface AiDutyPlantao {
    * the group business schedule. `false` restores the legacy cadence. (API 1.60)
    */
   retomadaContextual?: boolean
+  /**
+   * Contextual B only: `agenda_do_grupo` (default) follows the group or company business
+   * schedule; `janela_contato` uses `janelaContato` every day, without exceptions or holidays.
+   */
+  retomadaHorario?: 'agenda_do_grupo' | 'janela_contato'
   /** Read and validate one cached context before A/B/C. (API 1.60) */
   leituraContexto?: boolean
   /** Catalog chat model for that reading, independent from the writing agent. (API 1.60) */
@@ -2321,6 +2338,21 @@ export interface AiDutyPlantao {
   /** Trigger B: at most two sends per human or lead cycle in contextual mode. */
   gatilhoRetomada?: boolean
   regras?: AiDutyRules
+  /**
+   * One reminder per existing proposal or order, with the saved confirmation or payment
+   * link (minutes 1–1380, `texto` up to 500). Off by default. (API 1.66)
+   */
+  pedidoPendente?: { habilitado?: boolean; resumoMinutos?: number; pagamentoMinutos?: number; texto?: string }
+  /**
+   * Internal reminder for a price, enrollment or human request left without an effective
+   * reply, to the current owner or the group supervisors (minutes 1–1440). Off by default.
+   */
+  pendenciaComercial?: {
+    habilitada?: boolean
+    campanhaMinutos?: number
+    regularMinutos?: number
+    destino?: 'dono' | 'supervisao'
+  }
 }
 
 /**
@@ -2446,6 +2478,8 @@ export interface ReplyGuardSaved {
   rule: ReplyGuardRule
 }
 
+export type ReplyGuardOutcome = 'observed' | 'rewritten' | 'safe_text' | 'handoff' | 'held' | 'kept'
+
 export interface ReplyGuardHit {
   uuid: string
   ruleUuid: string
@@ -2457,7 +2491,8 @@ export interface ReplyGuardHit {
   phase: 'initial' | 'rewrite'
   rewrote: boolean
   rewriteFailed: boolean
-  outcome: 'observed' | 'rewritten' | 'safe_text' | 'handoff'
+  /** `held`: silent handoff with an internal note; `kept`: correction approved the original. (API 1.65) */
+  outcome: ReplyGuardOutcome
   createdAt: string
 }
 
@@ -2474,6 +2509,8 @@ export interface ReplyGuardHits {
 /** Defaults to the last 90 days; the period is at most 90 days. */
 export interface ReplyGuardHitParams {
   ruleUuid?: string
+  /** (API 1.65) */
+  outcome?: ReplyGuardOutcome
   /** Inclusive ISO start. */
   since?: string
   /** Inclusive ISO end. */
@@ -2491,10 +2528,13 @@ export interface CompanyQueryParameter {
   enum?: string[]
   maxLength?: number
   /**
-   * Omitted or `argument`: collected by the model. The others are filled by the
-   * server for the current contact and cannot appear in `args`. (API 1.59)
+   * Omitted or `argument`: collected by the model. The others are filled by the server
+   * and cannot appear in `args`: `contact_uuid` and `last_paid_store_order_uuid` for the
+   * current contact (API 1.59); `webchat_sub`, the `sub` of the verified Website Chat
+   * visitor, GET only, without contact or order sources, and only in Website Chat
+   * conversations with a verified identity (API 1.68).
    */
-  source?: 'argument' | 'contact_uuid' | 'last_paid_store_order_uuid'
+  source?: 'argument' | 'contact_uuid' | 'last_paid_store_order_uuid' | 'webchat_sub'
 }
 
 export type CompanyQueryMethod = 'GET' | 'POST'
@@ -2556,8 +2596,10 @@ export interface CompanyQueryDeleteResult {
 }
 
 export interface CompanyQueryTestOptions {
-  /** Test contact of the same company, required for server-filled parameters. (API 1.59) */
+  /** Test contact of the same company, required for `contact_uuid` and `last_paid_store_order_uuid`. (API 1.59) */
   contactUuid?: string
+  /** Test user's `sub` (1–255), required for `webchat_sub`. (API 1.68) */
+  webchatSub?: string
 }
 
 export interface CompanyQueryTestResult {

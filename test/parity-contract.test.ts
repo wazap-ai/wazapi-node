@@ -6,7 +6,7 @@ import ts from 'typescript'
 import { WazapiClient } from '../dist/index.js'
 
 // Structural cut of the OpenAPI contract, without descriptions or examples.
-const contract = JSON.parse(readFileSync(new URL('./fixtures/contract-1.63.0.json', import.meta.url), 'utf8'))
+const contract = JSON.parse(readFileSync(new URL('./fixtures/contract-1.68.0.json', import.meta.url), 'utf8'))
 
 // SDK names that differ from the contract's operationId, kept for existing consumers.
 const methodNames: Record<string, string> = {
@@ -125,6 +125,15 @@ test('types match the pinned contract, on read and on write', () => {
   compare('SDK.FieldOptionDiff', contract.paths['/conversation-fields/{key}/options'].put.response.properties.diff)
   compare('SDK.WebhookEventType', schemas.WebhookEventType)
   compare("SDK.WazapiWebhookEvent['type']", schemas.WebhookEventType)
+
+  // API 1.64 to 1.68: guard outcomes, retomadaHorario and pedidoPendente (in AiDutyPlantao),
+  // flow conflict policy and the verified Website Chat sub in company queries.
+  property('ReplyGuardHit', 'outcome')
+  compare("SDK.ReplyGuardHitParams['outcome']", schemas.ReplyGuardHit.properties.outcome, true)
+  compare('SDK.ExecuteFlowInput', contract.paths['/flows/{flow_uuid}/executions'].post.request)
+  property('Operation', 'error')
+  property('FlowExecutionUpdatedData', 'error')
+  compare("SDK.CompanyQueryTestOptions['webchatSub']", schemas.CompanyQueryTestInput.properties.webchatSub, true)
 
   assertions.push("type NoCountersInPut = Assert<'dailyCounters' extends keyof Parameters<SDK.WazapiClient['updateAiDutySettings']>[0] ? false : true>")
   assertions.push("type GetCounters = Assert<Equivalent<Awaited<ReturnType<SDK.WazapiClient['getAiDutySettings']>>, SDK.AiDutySettingsRead>>")
