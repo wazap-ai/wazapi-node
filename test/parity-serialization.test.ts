@@ -64,6 +64,16 @@ test('company query test sends the contact only when given', async () => {
   ])
 })
 
+test('company query test sends the verified chat sub, flow execution the conflict policy, guard hits the outcome', async () => {
+  const { client, calls } = clientWithResponse({ data: { uuid: 'synthetic-operation', type: 'flow.execute', status: 'queued' } }, 202)
+  await client.testCompanyQuery('synthetic', {}, { webchatSub: 'synthetic-sub' })
+  await client.executeFlow('synthetic', { recipient: { phone: '+5511999999999' }, conflictPolicy: 'reject' })
+  await client.listAiAgentGuardHits('synthetic', { outcome: 'held' })
+  assert.deepEqual(calls[0].body, { args: {}, webchatSub: 'synthetic-sub' })
+  assert.deepEqual(calls[1].body, { recipient: { phone: '+5511999999999' }, conflictPolicy: 'reject' })
+  assert.ok(calls[2].url.endsWith('/ai-agents/synthetic/guard-hits?outcome=held'))
+})
+
 test('bulk dismissal returns the unwrapped result and sends only what was given', async () => {
   const result = { dismissed: 2, bySeller: [{ sellerUuid: 'synthetic', name: 'Synthetic', count: 2 }] }
   const { client, calls } = clientWithResponse(result)

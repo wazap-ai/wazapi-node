@@ -1,9 +1,9 @@
 {
-  "sourceSha": "f98d5b65f7bd23cf4ff1ec8e3308cfff76c77593",
-  "version": "1.63.0",
+  "sourceSha": "8398516b371f670d30b4c1e0a3db0c5b13323d5b",
+  "version": "1.68.0",
   "baselineSha": "e4f783b86977bc7612dccd6ec0635797ce3b1091",
   "baselineVersion": "1.46.0",
-  "sourceSha256": "ed8773c49f8ae80d4212dc1693b4ae6cfb579ef453fa31890c7b2daa782cb48f",
+  "sourceSha256": "998e80813d328d25e7261605ef5f26a65e84c4a6121ddec9bcb49ceac7957339",
   "operations": [
     {
       "method": "GET",
@@ -601,7 +601,9 @@
     "QueuePolicy",
     "QueuePolicyPatch",
     "DismissAiSuggestionsInput",
-    "DismissAiSuggestionsResult"
+    "DismissAiSuggestionsResult",
+    "FlowExecutionUpdatedData",
+    "ReplyGuardHit"
   ],
   "schemas": {
     "Message": {
@@ -766,6 +768,14 @@
                   "type": [
                     "string",
                     "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "assigned_agent",
+                    "assigned_group",
+                    "active_session"
                   ]
                 }
               }
@@ -2295,7 +2305,8 @@
           "enum": [
             "argument",
             "contact_uuid",
-            "last_paid_store_order_uuid"
+            "last_paid_store_order_uuid",
+            "webchat_sub"
           ]
         }
       }
@@ -2561,6 +2572,11 @@
         "contactUuid": {
           "type": "string",
           "format": "uuid"
+        },
+        "webchatSub": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
         }
       }
     },
@@ -2633,6 +2649,14 @@
         "retomadaContextual": {
           "type": "boolean",
           "default": true
+        },
+        "retomadaHorario": {
+          "type": "string",
+          "enum": [
+            "agenda_do_grupo",
+            "janela_contato"
+          ],
+          "default": "agenda_do_grupo"
         },
         "leituraContexto": {
           "type": "boolean",
@@ -2839,6 +2863,63 @@
             "r5": {
               "type": "boolean",
               "default": true
+            }
+          }
+        },
+        "pedidoPendente": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "habilitado": {
+              "type": "boolean",
+              "default": false
+            },
+            "resumoMinutos": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1380,
+              "default": 30
+            },
+            "pagamentoMinutos": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1380,
+              "default": 120
+            },
+            "texto": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          }
+        },
+        "pendenciaComercial": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "habilitada": {
+              "type": "boolean",
+              "default": false
+            },
+            "campanhaMinutos": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440,
+              "default": 10
+            },
+            "regularMinutos": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440,
+              "default": 15
+            },
+            "destino": {
+              "type": "string",
+              "enum": [
+                "dono",
+                "supervisao"
+              ],
+              "default": "dono"
             }
           }
         }
@@ -3457,6 +3538,154 @@
           }
         }
       }
+    },
+    "FlowExecutionUpdatedData": {
+      "type": "object",
+      "required": [
+        "operation_uuid",
+        "operation_type",
+        "status",
+        "result",
+        "error"
+      ],
+      "properties": {
+        "operation_uuid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operation_type": {
+          "type": "string",
+          "enum": [
+            "flow.execute"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "processing",
+            "waiting",
+            "succeeded",
+            "failed"
+          ]
+        },
+        "result": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "error": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "code",
+                "message"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "assigned_agent",
+                    "assigned_group",
+                    "active_session"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ReplyGuardHit": {
+      "type": "object",
+      "required": [
+        "uuid",
+        "ruleUuid",
+        "ruleName",
+        "conversationUuid",
+        "mode",
+        "snippet",
+        "phase",
+        "rewrote",
+        "rewriteFailed",
+        "outcome",
+        "createdAt"
+      ],
+      "properties": {
+        "uuid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ruleUuid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ruleName": {
+          "type": "string"
+        },
+        "conversationUuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "ensaio",
+            "ativo"
+          ],
+          "default": "ensaio"
+        },
+        "snippet": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "initial",
+            "rewrite"
+          ]
+        },
+        "rewrote": {
+          "type": "boolean"
+        },
+        "rewriteFailed": {
+          "type": "boolean"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "observed",
+            "rewritten",
+            "safe_text",
+            "handoff",
+            "held",
+            "kept"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
     }
   },
   "paths": {
@@ -3670,6 +3899,37 @@
         },
         "response": {
           "$ref": "#/components/schemas/DismissAiSuggestionsResult"
+        }
+      }
+    },
+    "/flows/{flow_uuid}/executions": {
+      "post": {
+        "request": {
+          "type": "object",
+          "required": [
+            "recipient"
+          ],
+          "properties": {
+            "channel_uuid": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "recipient": {
+              "$ref": "#/components/schemas/Recipient"
+            },
+            "variables": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "conflictPolicy": {
+              "type": "string",
+              "enum": [
+                "proceed",
+                "reject"
+              ],
+              "default": "proceed"
+            }
+          }
         }
       }
     }
