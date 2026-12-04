@@ -1806,6 +1806,8 @@ export interface GroupDistributionReport {
       flow: number
       ai: number
       ownerless_fallback?: number
+      /** Passes by the group option "transfer on missing first response". (API 1.69) */
+      first_response?: number
     }
   }[]
   queue: {
