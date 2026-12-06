@@ -1513,7 +1513,7 @@ export interface AiSummaryUsage {
 export interface ConversationAiSummaryData {
   actor: ConversationWebhookActor
   trigger_actor: ConversationWebhookActor
-  trigger: AiSummaryTrigger
+  trigger: AiSummaryEventTrigger
   conversation: { uuid: string }
   opportunity: { uuid?: string; external_id?: string | null } | null
   summary: {
@@ -2125,6 +2125,8 @@ export interface MessageReactionResult {
 /* ── AI summaries (API 1.29) ───────────────────────────────────────────── */
 
 export type AiSummaryTrigger = 'stage_changed' | 'assigned' | 'resolved' | 'nightly'
+/** What queued a delivered summary: a settings trigger or `manual`, asked for in the inbox (API 1.69). */
+export type AiSummaryEventTrigger = AiSummaryTrigger | 'manual'
 
 /** Opt-in per company; only messages from activation onward are summarized. */
 export interface AiSummarySettings {
